@@ -1,0 +1,32 @@
+name: Laporan uji sandbox
+description: Hasil mencoba pustaka ini dengan sandbox bank / Result of testing against a bank sandbox
+labels: [sandbox]
+body:
+  - type: markdown
+    attributes:
+      value: Jangan menempelkan client secret, kunci privat, atau token yang masih berlaku.
+  - type: input
+    id: provider
+    attributes:
+      label: Bank atau penyedia
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Hasil
+      options:
+        - Diterima
+        - Ditolak
+    validations:
+      required: true
+  - type: input
+    id: options
+    attributes:
+      label: Pilihan yang dipakai
+      placeholder: "encoding: base64, canonicalQuery: false"
+  - type: textarea
+    id: details
+    attributes:
+      label: Rincian
+      description: Jenis tanda tangan, dan bila ditolak, rumus menurut dokumentasi bank
