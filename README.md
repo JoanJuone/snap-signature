@@ -30,8 +30,10 @@ Butuh Node.js 18 atau lebih baru.
 import { readFileSync } from 'node:fs'
 import { accessTokenHeaders } from 'snap-signature'
 
+const clientKey = process.env.SNAP_CLIENT_ID ?? ''
+
 const headers = accessTokenHeaders({
-  clientKey: process.env.SNAP_CLIENT_ID,
+  clientKey,
   privateKey: readFileSync('private-key.pem'),
 })
 
@@ -56,8 +58,8 @@ const headers = transactionHeaders({
   url,
   body,
   accessToken,
-  clientSecret: process.env.SNAP_CLIENT_SECRET,
-  partnerId: process.env.SNAP_PARTNER_ID,
+  clientSecret: process.env.SNAP_CLIENT_SECRET ?? '',
+  partnerId: process.env.SNAP_PARTNER_ID ?? '',
   channelId: '95221',
 })
 
@@ -74,7 +76,7 @@ import { verifyAsymmetric } from 'snap-signature'
 const sah = verifyAsymmetric({
   method: 'POST',
   url: '/v1.0/transfer-va/payment',
-  body: rawBody, // teks mentah, sebelum JSON.parse
+  body: rawBody, // teks atau Buffer mentah, sebelum JSON.parse
   timestamp: request.headers['x-timestamp'],
   signature: request.headers['x-signature'],
   publicKey: bankPublicKey,
@@ -130,7 +132,7 @@ Fungsi `verify…` mengembalikan `false` untuk masukan yang rusak, tidak melempa
 | `relativeUrl(url, { canonicalQuery? })` | Jalur dan query string |
 | `formatTimestamp(date?, offsetMinutes?)` | Cap waktu SNAP; bawaan WIB (420) |
 | `isValidTimestamp(value)` | `boolean` |
-| `generateExternalId()` | 22 angka: waktu dalam milidetik ditambah 9 angka acak |
+| `generateExternalId()` | 31 angka: waktu dalam milidetik ditambah 18 angka acak |
 
 ### Pilihan
 
@@ -141,12 +143,16 @@ Fungsi `verify…` mengembalikan `false` untuk masukan yang rusak, tidak melempa
 
 ## Hal yang perlu diketahui
 
-- **Isi tidak disusun ulang.** `minifyBody` hanya membuang spasi di luar string. Angka seperti `10000.00`, bilangan besar, dan urutan kunci tetap seperti aslinya. Kalau Anda memberi objek, hasilnya `JSON.stringify(objek)`.
+- **Isi tidak disusun ulang.** `minifyBody` hanya membuang spasi di luar string. Angka seperti `10000.00`, bilangan besar, dan urutan kunci tetap seperti aslinya. `Buffer` dibaca sebagai teks UTF-8. Kalau Anda memberi objek, hasilnya `JSON.stringify(objek)`.
+- **URL harus sudah di-encode.** Spasi, huruf non-ASCII, dan segmen `.` atau `..` ditolak dengan `TypeError`, karena klien HTTP akan menulis ulang URL seperti itu sehingga bank menerima alamat yang berbeda dari yang ditandatangani. Dengan `canonicalQuery: true`, query string di-encode untuk Anda.
+- **Tanda `+` di query dianggap huruf biasa,** bukan spasi, dan ditulis `%2B` oleh `canonicalQuery`. Ini mengikuti RFC 3986; dokumentasi BCA tidak tegas soal ini, jadi cocokkan dengan sandbox bila query Anda memuat `+`.
+- **`accessToken` tanpa awalan `Bearer `.** Awalan itu ditambahkan sendiri di header `Authorization`.
+- **`extra` tidak boleh memuat header yang dikelola pustaka** (`Authorization`, `X-SIGNATURE`, dan lainnya), dalam huruf besar maupun kecil.
 - **Base64 atau heksadesimal.** BCA menyatakan base64. Halaman ASPI tidak menyebut bentuknya dan contohnya tampak heksadesimal. Bawaan pustaka ini base64.
 - **Contoh di halaman ASPI tidak bisa direproduksi.** Contoh "Signature Service" di sana tidak menghasilkan nilai yang tertulis bila dihitung dengan rumus di halaman yang sama, jadi tidak dipakai sebagai tes.
 - **Tanda tangan asimetris untuk transaksi.** Halaman ASPI menulis `SHA256withRSA(clientSecret, …)`. Pustaka ini memakai kunci privat, karena tanda tangan RSA tidak bisa dibuat dengan client secret.
 - **Kunci** boleh berupa teks PEM, `Buffer`, atau `KeyObject` dari `node:crypto`.
-- **Hanya Node.js.** Pustaka ini memakai `node:crypto`, jadi tidak berjalan di peramban. Client secret dan kunci privat memang tidak boleh berada di peramban.
+- **Hanya Node.js.** Pustaka ini memakai `node:crypto`, jadi tidak berjalan di peramban. Client secret dan kunci privat memang tidak boleh berada di peramban. Pemakai TypeScript perlu memasang `@types/node`.
 
 ## Acuan
 
@@ -201,11 +207,14 @@ const headers = transactionHeaders({
 
 Things to know:
 
-- The body is minified by removing whitespace outside strings. It is never re-serialised, so number text and key order are kept. Send exactly the body you signed.
+- The body is minified by removing whitespace outside strings. It is never re-serialised, so number text and key order are kept. A `Buffer` is read as UTF-8 text. Send exactly the body you signed.
+- URLs must already be percent-encoded. Spaces, non-ASCII characters and dot segments throw, because an HTTP client would rewrite them and the bank would see a different URL from the one signed.
+- A `+` in the query is a literal plus, written `%2B` by `canonicalQuery`.
+- Pass `accessToken` without the `Bearer ` prefix.
 - Signatures are base64 by default; pass `encoding: 'hex'` if your bank wants hex.
 - `canonicalQuery: true` sorts and percent-encodes query parameters, as BCA requires. By default the query string is signed as given.
 - `verify…` functions return `false` on malformed input instead of throwing.
-- Node.js only (`node:crypto`).
+- Node.js only (`node:crypto`). TypeScript users need `@types/node`.
 
 ## License
 

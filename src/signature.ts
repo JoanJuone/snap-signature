@@ -71,17 +71,30 @@ function rsaSign(data: string, privateKey: KeyLike, encoding: SignatureEncoding 
   return createSign('RSA-SHA256').update(data, 'utf8').sign(privateKey, requireEncoding(encoding))
 }
 
+/**
+ * Decode signature text strictly. `Buffer.from` skips characters it cannot
+ * decode, which would let one signature be written in many ways.
+ */
+function decodeSignature(signature: unknown, encoding: SignatureEncoding): Buffer | null {
+  if (typeof signature !== 'string' || signature === '') return null
+  if (encoding === 'hex') {
+    return /^(?:[0-9a-fA-F]{2})+$/.test(signature) ? Buffer.from(signature, 'hex') : null
+  }
+  if (signature.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) return null
+  const bytes = Buffer.from(signature, 'base64')
+  return bytes.toString('base64') === signature ? bytes : null
+}
+
 function rsaVerify(
   data: string,
-  signature: string,
+  signature: unknown,
   publicKey: KeyLike,
   encoding: SignatureEncoding | undefined,
 ): boolean {
-  if (typeof signature !== 'string' || signature === '') return false
   try {
-    return createVerify('RSA-SHA256')
-      .update(data, 'utf8')
-      .verify(publicKey, signature, requireEncoding(encoding))
+    const bytes = decodeSignature(signature, requireEncoding(encoding))
+    if (!bytes) return false
+    return createVerify('RSA-SHA256').update(data, 'utf8').verify(publicKey, bytes)
   } catch {
     return false
   }
@@ -103,13 +116,11 @@ export function signAccessToken(
 export function verifyAccessToken(
   input: AccessTokenInput & { signature: string; publicKey: KeyLike; encoding?: SignatureEncoding },
 ): boolean {
-  let stringToSign: string
   try {
-    stringToSign = accessTokenStringToSign(input)
+    return rsaVerify(accessTokenStringToSign(input), input.signature, input.publicKey, input.encoding)
   } catch {
     return false
   }
-  return rsaVerify(stringToSign, input.signature, input.publicKey, input.encoding)
 }
 
 /**
@@ -117,10 +128,14 @@ export function verifyAccessToken(
  * signed for a transaction request (symmetric signature).
  */
 export function transactionStringToSign(input: TransactionInput): string {
+  const accessToken = requireText(input.accessToken, 'accessToken')
+  if (/^bearer\s/i.test(accessToken)) {
+    throw new TypeError('snap-signature: pass accessToken without the "Bearer " prefix.')
+  }
   return [
     requireMethod(input.method),
     relativeUrl(input.url, input),
-    requireText(input.accessToken, 'accessToken'),
+    accessToken,
     hashBody(input.body),
     requireTimestamp(input.timestamp),
   ].join(':')
@@ -142,14 +157,11 @@ export function signTransaction(
 export function verifyTransaction(
   input: TransactionInput & { clientSecret: string; signature: string; encoding?: SignatureEncoding },
 ): boolean {
-  if (typeof input.signature !== 'string' || input.signature === '') return false
   try {
-    const encoding = requireEncoding(input.encoding)
+    const given = decodeSignature(input.signature, requireEncoding(input.encoding))
+    if (!given) return false
     const expected = hmac(input)
-    const given = Buffer.from(input.signature, encoding)
-    // Buffer.from skips characters it cannot decode, so compare the text form too.
-    if (given.length !== expected.length) return false
-    return timingSafeEqual(given, expected) && given.toString(encoding) === input.signature
+    return given.length === expected.length && timingSafeEqual(given, expected)
   } catch {
     return false
   }
@@ -179,11 +191,9 @@ export function signAsymmetric(
 export function verifyAsymmetric(
   input: RequestInput & { signature: string; publicKey: KeyLike; encoding?: SignatureEncoding },
 ): boolean {
-  let stringToSign: string
   try {
-    stringToSign = asymmetricStringToSign(input)
+    return rsaVerify(asymmetricStringToSign(input), input.signature, input.publicKey, input.encoding)
   } catch {
     return false
   }
-  return rsaVerify(stringToSign, input.signature, input.publicKey, input.encoding)
 }

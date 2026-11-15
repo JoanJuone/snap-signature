@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-/** A request body: raw JSON text, a value to serialise, or nothing. */
+/** A request body: raw JSON text (or its UTF-8 bytes), a value to serialise, or nothing. */
 export type Body = string | object | null | undefined
 
 /**
@@ -12,11 +12,23 @@ export type Body = string | object | null | undefined
  */
 export function minifyBody(body: Body): string {
   if (body === undefined || body === null) return ''
-  if (typeof body === 'object') return JSON.stringify(body)
+  // Raw request bodies usually arrive as bytes; read them as the JSON text they are.
+  if (ArrayBuffer.isView(body)) {
+    body = Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString('utf8')
+  } else if (body instanceof ArrayBuffer) {
+    body = Buffer.from(body).toString('utf8')
+  }
+  if (typeof body === 'object') {
+    const text: unknown = JSON.stringify(body)
+    if (typeof text !== 'string') {
+      throw new TypeError('snap-signature: body cannot be serialised to JSON.')
+    }
+    return text
+  }
   if (typeof body !== 'string') {
     throw new TypeError('snap-signature: body must be a JSON string, an object, or empty.')
   }
-  if (body.trim() === '') return ''
+  if (/^[ \t\r\n]*$/.test(body)) return ''
   try {
     JSON.parse(body)
   } catch {

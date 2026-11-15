@@ -16,12 +16,25 @@ function encode(value: string): string {
   )
 }
 
+/** Decode valid percent escapes and leave anything else, including `+`, as it is. */
 function decode(value: string): string {
-  const spaced = value.replace(/\+/g, ' ')
-  try {
-    return decodeURIComponent(spaced)
-  } catch {
-    return spaced
+  return value.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run)
+    } catch {
+      return run
+    }
+  })
+}
+
+const UNSAFE = /[^\x21-\x7E]/
+const DOT_SEGMENT = /(?:^|\/)\.\.?(?:\/|$)/
+
+function assertSendable(part: string, what: string): void {
+  if (UNSAFE.test(part)) {
+    throw new TypeError(
+      `snap-signature: the ${what} contains a space or non-ASCII character. Percent-encode it so the signed URL matches the one sent.`,
+    )
   }
 }
 
@@ -45,6 +58,10 @@ function canonicalise(query: string): string {
 /**
  * The part of a URL that SNAP signs: path plus query string, starting with
  * `/`. Scheme, host, port and fragment are dropped.
+ *
+ * Spaces, non-ASCII characters and dot segments are rejected, because an HTTP
+ * client rewrites them and the bank would then see a different URL from the
+ * one that was signed. With `canonicalQuery` the query string is encoded for you.
  */
 export function relativeUrl(url: string, options?: UrlOptions): string {
   if (typeof url !== 'string') {
@@ -55,13 +72,22 @@ export function relativeUrl(url: string, options?: UrlOptions): string {
   const hash = rest.indexOf('#')
   if (hash !== -1) rest = rest.slice(0, hash)
   if (hadOrigin && !rest.startsWith('/')) rest = `/${rest}`
-  if (!rest.startsWith('/')) {
-    throw new TypeError('snap-signature: url must be a full URL or a path starting with "/".')
+  if (!rest.startsWith('/') || rest.startsWith('//')) {
+    throw new TypeError('snap-signature: url must be a full URL or a path starting with a single "/".')
   }
-  if (!options?.canonicalQuery) return rest
 
   const mark = rest.indexOf('?')
-  if (mark === -1) return rest
+  const path = mark === -1 ? rest : rest.slice(0, mark)
+  assertSendable(path, 'URL path')
+  if (DOT_SEGMENT.test(path)) {
+    throw new TypeError('snap-signature: the URL path must not contain "." or ".." segments.')
+  }
+  if (mark === -1) return path
+
+  if (!options?.canonicalQuery) {
+    assertSendable(rest.slice(mark + 1), 'query string')
+    return rest
+  }
   const query = canonicalise(rest.slice(mark + 1))
-  return query === '' ? rest.slice(0, mark) : `${rest.slice(0, mark)}?${query}`
+  return query === '' ? path : `${path}?${query}`
 }

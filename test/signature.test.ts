@@ -174,3 +174,49 @@ describe('headers', () => {
     expect(() => transactionHeaders({ ...base, partnerId: '' })).toThrow(TypeError)
   })
 })
+
+describe('review fixes', () => {
+  const signatureHex = signTransaction({ ...tx, clientSecret, encoding: 'hex' })
+
+  test('hex signatures verify in either letter case', () => {
+    expect(verifyTransaction({ ...tx, clientSecret, signature: signatureHex.toUpperCase(), encoding: 'hex' })).toBe(true)
+  })
+
+  test('verify functions never throw on a missing input', () => {
+    expect(verifyTransaction(null as never)).toBe(false)
+    expect(verifyAccessToken(null as never)).toBe(false)
+    expect(verifyAsymmetric(undefined as never)).toBe(false)
+  })
+
+  test('RSA verification rejects loosely written signature text', () => {
+    const signature = signAccessToken({ clientKey, timestamp, privateKey })
+    const base = { clientKey, timestamp, publicKey }
+    expect(verifyAccessToken({ ...base, signature: signature.replace(/=+$/, '') + '!!' })).toBe(false)
+    expect(verifyAccessToken({ ...base, signature: ` ${signature}` })).toBe(false)
+    expect(verifyAccessToken({ ...base, signature: signature.replace(/\+/g, '-').replace(/\//g, '_') })).toBe(
+      !/[+/]/.test(signature),
+    )
+    const hex = signAccessToken({ clientKey, timestamp, privateKey, encoding: 'hex' })
+    expect(verifyAccessToken({ ...base, signature: `${hex}zz`, encoding: 'hex' })).toBe(false)
+    expect(verifyAccessToken({ ...base, signature: hex.toUpperCase(), encoding: 'hex' })).toBe(true)
+  })
+
+  test('extra headers cannot shadow a managed header in another letter case', () => {
+    const base = { ...tx, clientSecret, partnerId: 'P', channelId: '95221' }
+    expect(() => transactionHeaders({ ...base, extra: { 'x-signature': 'evil' } })).toThrow(TypeError)
+    expect(() => transactionHeaders({ ...base, extra: { authorization: 'Bearer other' } })).toThrow(TypeError)
+    expect(() => transactionHeaders({ ...base, extra: { ORIGIN: 1 as unknown as string } })).toThrow(TypeError)
+    const headers = transactionHeaders({ ...base, extra: { ORIGIN: undefined as unknown as string, 'X-DEVICE-ID': 'd' } })
+    expect('ORIGIN' in headers).toBe(false)
+    expect(headers['X-DEVICE-ID']).toBe('d')
+  })
+
+  test('an access token that already carries the Bearer prefix is rejected', () => {
+    expect(() => signTransaction({ ...tx, accessToken: 'Bearer abc', clientSecret })).toThrow(TypeError)
+  })
+
+  test('access token headers can be passed where a string record is expected', () => {
+    const record: Record<string, string> = accessTokenHeaders({ clientKey, privateKey, timestamp })
+    expect(Object.keys(record)).toHaveLength(4)
+  })
+})

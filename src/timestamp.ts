@@ -23,6 +23,10 @@ export function formatTimestamp(date: Date = new Date(), offsetMinutes = 420): s
   const shifted = new Date(date.getTime() + offsetMinutes * 60_000)
   const abs = Math.abs(offsetMinutes)
   const zone = `${offsetMinutes < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  const year = shifted.getUTCFullYear()
+  if (Number.isNaN(year) || year < 1000 || year > 9999) {
+    throw new RangeError('snap-signature: the date must fall in years 1000 to 9999.')
+  }
   return `${shifted.toISOString().slice(0, 19)}${zone}`
 }
 
@@ -35,7 +39,10 @@ export function isValidTimestamp(value: string): boolean {
     number, number, number, number, number, number,
   ]
   if (hour > 23 || minute > 59 || second > 59) return false
-  if (match[8] !== undefined && (Number(match[8]) > 14 || Number(match[9]) > 59)) return false
+  if (match[8] !== undefined) {
+    if (Number(match[9]) > 59 || Number(match[8]) * 60 + Number(match[9]) > 14 * 60) return false
+  }
+  if (year < 1000) return false
   const probe = new Date(Date.UTC(year, month - 1, day))
   return (
     probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day
@@ -43,10 +50,10 @@ export function isValidTimestamp(value: string): boolean {
 }
 
 /**
- * A value for `X-EXTERNAL-ID`: 22 digits made of the current time in
- * milliseconds plus nine random digits. The standard asks for a numeric
+ * A value for `X-EXTERNAL-ID`: 31 digits made of the current time in
+ * milliseconds plus eighteen random digits. The standard asks for a numeric
  * string of at most 36 characters that is unique within the day.
  */
 export function generateExternalId(): string {
-  return `${Date.now()}${pad(randomInt(1_000_000_000), 9)}`
+  return `${Date.now()}${pad(randomInt(1_000_000_000), 9)}${pad(randomInt(1_000_000_000), 9)}`
 }

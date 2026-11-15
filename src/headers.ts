@@ -11,11 +11,37 @@ export interface AccessTokenHeadersInput {
   encoding?: SignatureEncoding
 }
 
-export interface AccessTokenHeaders {
+// A type alias, not an interface, so it can be passed where `Record<string, string>` is expected.
+export type AccessTokenHeaders = {
   'Content-Type': string
   'X-TIMESTAMP': string
   'X-CLIENT-KEY': string
   'X-SIGNATURE': string
+}
+
+const MANAGED = [
+  'content-type',
+  'authorization',
+  'x-timestamp',
+  'x-signature',
+  'x-partner-id',
+  'x-external-id',
+  'channel-id',
+]
+
+function checkedExtra(extra: Record<string, string> | undefined): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const [name, value] of Object.entries(extra ?? {})) {
+    if (MANAGED.includes(name.toLowerCase())) {
+      throw new TypeError(`snap-signature: "${name}" is set by transactionHeaders and cannot be passed in extra.`)
+    }
+    if (value === undefined || value === null) continue
+    if (typeof value !== 'string') {
+      throw new TypeError(`snap-signature: extra header "${name}" must be a string.`)
+    }
+    result[name] = value
+  }
+  return result
 }
 
 /** Headers for `POST /access-token/b2b`. Send `{"grantType":"client_credentials"}` as the body. */
@@ -63,7 +89,7 @@ export function transactionHeaders(input: TransactionHeadersInput): Record<strin
   }
   const timestamp = input.timestamp ?? formatTimestamp()
   return {
-    ...input.extra,
+    ...checkedExtra(input.extra),
     'Content-Type': 'application/json',
     Authorization: `Bearer ${input.accessToken}`,
     'X-TIMESTAMP': timestamp,

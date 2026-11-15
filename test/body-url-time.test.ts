@@ -73,7 +73,11 @@ describe('relativeUrl', () => {
     expect(relativeUrl('/v1.0/x?b=2&a=hello world&a=1,2', { canonicalQuery: true })).toBe(
       '/v1.0/x?a=1%2C2&a=hello%20world&b=2',
     )
-    expect(relativeUrl('/v1.0/x?q=a%20b+c&z', { canonicalQuery: true })).toBe('/v1.0/x?q=a%20b%20c&z=')
+    expect(relativeUrl('/v1.0/x?q=a%20b+c&z', { canonicalQuery: true })).toBe('/v1.0/x?q=a%20b%2Bc&z=')
+    expect(relativeUrl('/v1.0/x?from=2020-12-17T10:55:00+07:00', { canonicalQuery: true })).toBe(
+      '/v1.0/x?from=2020-12-17T10%3A55%3A00%2B07%3A00',
+    )
+    expect(relativeUrl('/v1.0/x?a=%20%zz', { canonicalQuery: true })).toBe('/v1.0/x?a=%20%25zz')
   })
 
   test('must start with a slash', () => {
@@ -120,5 +124,42 @@ describe('generateExternalId', () => {
       expect(id).toMatch(/^\d+$/)
       expect(id.length).toBeLessThanOrEqual(36)
     }
+  })
+})
+
+describe('review fixes', () => {
+  test('a Buffer or typed-array body is read as UTF-8 JSON', () => {
+    expect(minifyBody(Buffer.from('{ "a": 1 }') as unknown as string)).toBe('{"a":1}')
+    expect(minifyBody(new Uint8Array([123, 32, 125]) as unknown as string)).toBe('{}')
+  })
+
+  test('only JSON whitespace counts as an empty body', () => {
+    expect(minifyBody(' \t\r\n')).toBe('')
+    expect(() => minifyBody('\u00a0')).toThrow(TypeError)
+  })
+
+  test('a URL the HTTP client would rewrite is rejected', () => {
+    expect(() => relativeUrl('/v1.0/x?name=Budi Santoso')).toThrow(TypeError)
+    expect(() => relativeUrl('/v1.0/café')).toThrow(TypeError)
+    expect(() => relativeUrl('/v1.0/a/../b')).toThrow(TypeError)
+    expect(() => relativeUrl('/p q?a=1', { canonicalQuery: true })).toThrow(TypeError)
+    expect(relativeUrl('/v1.0/x?name=Budi Santoso', { canonicalQuery: true })).toBe('/v1.0/x?name=Budi%20Santoso')
+    expect(relativeUrl('/v1.0/x?name=Budi%20Santoso')).toBe('/v1.0/x?name=Budi%20Santoso')
+  })
+
+  test('a protocol-relative URL is rejected', () => {
+    expect(() => relativeUrl('//host.example/p?x=1')).toThrow(TypeError)
+  })
+
+  test('timestamps stay within four-digit years and a 14 hour offset', () => {
+    expect(() => formatTimestamp(new Date('9999-12-31T23:00:00Z'))).toThrow(RangeError)
+    expect(isValidTimestamp('2020-12-17T10:55:00+14:00')).toBe(true)
+    expect(isValidTimestamp('2020-12-17T10:55:00+14:59')).toBe(false)
+  })
+
+  test('external ids survive a burst', () => {
+    const ids = new Set<string>()
+    for (let i = 0; i < 200_000; i++) ids.add(generateExternalId())
+    expect(ids.size).toBe(200_000)
   })
 })

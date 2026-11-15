@@ -9,3 +9,4 @@ Rilis pertama, berstatus percobaan.
 - Tanda tangan asimetris: `signAsymmetric`, `verifyAsymmetric`.
 - Penyusun header: `accessTokenHeaders`, `transactionHeaders`.
 - Pembantu: `minifyBody`, `hashBody`, `relativeUrl`, `formatTimestamp`, `isValidTimestamp`, `generateExternalId`.
+- Tanda tangan diperiksa dengan penulisan yang ketat; `verify…` tidak pernah melempar galat.
