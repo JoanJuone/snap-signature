@@ -16,7 +16,7 @@ Jangan pernah menempelkan client secret, kunci privat, atau token akses yang mas
 ## Menyiapkan
 
 ```bash
-git clone https://github.com/FSA-G/snap-signature.git
+git clone https://github.com/JoanJuone/snap-signature.git
 cd snap-signature
 npm install
 npm test

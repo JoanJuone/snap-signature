@@ -1,6 +1,6 @@
 {
     "name":  "@joanjuone/snap-signature",
-    "version":  "0.2.0",
+    "version":  "0.2.1",
     "description":  "Tanda tangan dan header untuk SNAP BI (Standar Nasional Open API Pembayaran). Signatures and headers for Indonesia\u0027s SNAP open payment API standard.",
     "keywords":  [
                      "snap",
@@ -21,9 +21,9 @@
                        "url":  "git+https://github.com/JoanJuone/snap-signature.git"
                    },
     "bugs":  {
-                 "url":  "https://github.com/FSA-G/snap-signature/issues"
+                 "url":  "https://github.com/JoanJuone/snap-signature/issues"
              },
-    "homepage":  "https://github.com/FSA-G/snap-signature#readme",
+    "homepage":  "https://github.com/JoanJuone/snap-signature#readme",
     "type":  "module",
     "main":  "./dist/index.cjs",
     "module":  "./dist/index.js",

@@ -1,14 +1,14 @@
-﻿# snap-signature
+# snap-signature
 
-[![CI](https://github.com/FSA-G/snap-signature/actions/workflows/ci.yml/badge.svg)](https://github.com/FSA-G/snap-signature/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/snap-signature.svg)](https://www.npmjs.com/package/@joanjuone/snap-signature)
-[![license](https://img.shields.io/npm/l/snap-signature.svg)](LICENSE)
+[![CI](https://github.com/JoanJuone/snap-signature/actions/workflows/ci.yml/badge.svg)](https://github.com/JoanJuone/snap-signature/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@joanjuone/snap-signature.svg)](https://www.npmjs.com/package/@joanjuone/snap-signature)
+[![license](https://img.shields.io/npm/l/@joanjuone/snap-signature.svg)](LICENSE)
 
 Tanda tangan dan header untuk **SNAP BI** (Standar Nasional Open API Pembayaran) di Node.js. Tanpa dependensi, tidak terikat pada satu bank.
 
 [English below](#english).
 
-> **Status: percobaan (0.x).** Rumusnya mengikuti halaman keamanan ASPI dan dokumentasi SNAP BCA, dan diuji dengan perhitungan ulang mandiri. Pustaka ini belum diuji terhadap sandbox bank. Cocokkan dulu dengan sandbox bank Anda sebelum dipakai di produksi, dan [laporkan hasilnya](https://github.com/FSA-G/snap-signature/issues).
+> **Status: percobaan (0.x).** Rumusnya mengikuti halaman keamanan ASPI dan dokumentasi SNAP BCA, dan diuji dengan perhitungan ulang mandiri. Pustaka ini belum diuji terhadap sandbox bank. Cocokkan dulu dengan sandbox bank Anda sebelum dipakai di produksi, dan [laporkan hasilnya](https://github.com/JoanJuone/snap-signature/issues).
 
 ## Kenapa
 
@@ -28,7 +28,7 @@ Butuh Node.js 18 atau lebih baru.
 
 ```ts
 import { readFileSync } from 'node:fs'
-import { accessTokenHeaders } from 'snap-signature'
+import { accessTokenHeaders } from '@joanjuone/snap-signature'
 
 const clientKey = process.env.SNAP_CLIENT_ID ?? ''
 
@@ -48,7 +48,7 @@ const { accessToken } = await response.json()
 ### 2. Kirim transaksi
 
 ```ts
-import { transactionHeaders } from 'snap-signature'
+import { transactionHeaders } from '@joanjuone/snap-signature'
 
 const url = 'https://api.bank.example/openapi/v1.0/balance-inquiry'
 const body = JSON.stringify({ partnerReferenceNo: '2020102900000000000001', accountNo: '2000200202' })
@@ -71,7 +71,7 @@ Kirim `body` yang sama persis dengan yang ditandatangani. Jangan menyusun ulang 
 ### 3. Periksa notifikasi dari bank
 
 ```ts
-import { verifyAsymmetric } from 'snap-signature'
+import { verifyAsymmetric } from '@joanjuone/snap-signature'
 
 const sah = verifyAsymmetric({
   method: 'POST',
@@ -110,7 +110,7 @@ Cara bank menandatangani notifikasi tidak dijelaskan di halaman ASPI yang menjad
 | `signAsymmetric({ method, url, body, timestamp, privateKey })` | Tanda tangan asimetris |
 | `verifyAsymmetric({ ..., signature, publicKey })` | `boolean` |
 
-Fungsi `verifyâ€¦` mengembalikan `false` untuk masukan yang rusak, tidak melempar galat.
+Fungsi `verify…` mengembalikan `false` untuk masukan yang rusak, tidak melempar galat.
 
 `accessTokenStringToSign`, `transactionStringToSign`, dan `asymmetricStringToSign` mengembalikan string yang ditandatangani. Gunakan untuk mencari tahu kenapa bank menolak tanda tangan Anda.
 
@@ -150,7 +150,7 @@ Fungsi `verifyâ€¦` mengembalikan `false` untuk masukan yang rusak, tidak mel
 - **`extra` tidak boleh memuat header yang dikelola pustaka** (`Authorization`, `X-SIGNATURE`, dan lainnya), dalam huruf besar maupun kecil.
 - **Base64 atau heksadesimal.** BCA menyatakan base64. Halaman ASPI tidak menyebut bentuknya dan contohnya tampak heksadesimal. Bawaan pustaka ini base64.
 - **Contoh di halaman ASPI tidak bisa direproduksi.** Contoh "Signature Service" di sana tidak menghasilkan nilai yang tertulis bila dihitung dengan rumus di halaman yang sama, jadi tidak dipakai sebagai tes.
-- **Tanda tangan asimetris untuk transaksi.** Halaman ASPI menulis `SHA256withRSA(clientSecret, â€¦)`. Pustaka ini memakai kunci privat, karena tanda tangan RSA tidak bisa dibuat dengan client secret.
+- **Tanda tangan asimetris untuk transaksi.** Halaman ASPI menulis `SHA256withRSA(clientSecret, …)`. Pustaka ini memakai kunci privat, karena tanda tangan RSA tidak bisa dibuat dengan client secret.
 - **Kunci** boleh berupa teks PEM, `Buffer`, atau `KeyObject` dari `node:crypto`.
 - **Hanya Node.js.** Pustaka ini memakai `node:crypto`, jadi tidak berjalan di peramban. Client secret dan kunci privat memang tidak boleh berada di peramban. Pemakai TypeScript perlu memasang `@types/node`.
 
@@ -180,7 +180,7 @@ npm install @joanjuone/snap-signature
 ```
 
 ```ts
-import { accessTokenHeaders, transactionHeaders, verifyAsymmetric } from 'snap-signature'
+import { accessTokenHeaders, transactionHeaders, verifyAsymmetric } from '@joanjuone/snap-signature'
 
 // 1. Access token request
 const tokenHeaders = accessTokenHeaders({ clientKey, privateKey })
@@ -213,7 +213,7 @@ Things to know:
 - Pass `accessToken` without the `Bearer ` prefix.
 - Signatures are base64 by default; pass `encoding: 'hex'` if your bank wants hex.
 - `canonicalQuery: true` sorts and percent-encodes query parameters, as BCA requires. By default the query string is signed as given.
-- `verifyâ€¦` functions return `false` on malformed input instead of throwing.
+- `verify…` functions return `false` on malformed input instead of throwing.
 - Node.js only (`node:crypto`). TypeScript users need `@types/node`.
 
 ## License
